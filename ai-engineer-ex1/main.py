@@ -1,4 +1,3 @@
-# SSL fix for networks with traffic filtering (needs: uv add truststore)
 try:
     import truststore
 
@@ -18,10 +17,8 @@ load_dotenv()
 
 app = FastAPI(title="AI Engineer - FastAPI + OpenAI")
 
-# One place to change the model for all endpoints
-MODEL = "gpt-4o"
+MODEL = "gpt-6-luna"
 
-# ---------- Developer prompts ----------
 EXPERT_PROMPT = """
 You are a private programming teacher.
 Answer only questions directly related to programming.
@@ -61,7 +58,6 @@ def get_client() -> OpenAI:
     return OpenAI()
 
 
-# ---------- Models ----------
 class AskRequest(BaseModel):
     question: str = Field(min_length=1)
 
@@ -69,36 +65,6 @@ class AskRequest(BaseModel):
 class AskResponse(BaseModel):
     answer: str
 
-
-class QuestionRequest(BaseModel):
-    topic: str = Field(min_length=1)
-    difficulty: Literal["easy", "medium", "hard"] | None = None
-
-
-class QuestionResponse(BaseModel):
-    question: str
-
-
-class EvaluateRequest(BaseModel):
-    question: str = Field(min_length=1)
-    answer: str = Field(min_length=1)
-
-
-class Eval(BaseModel):
-    """The structure the model must return (used with responses.parse)."""
-    is_programming: bool
-    score: int
-    feedback: str
-    correct_answer: str
-
-
-class EvaluateResponse(BaseModel):
-    score: int = Field(ge=0, le=100)
-    feedback: str
-    correct_answer: str | None = None
-
-
-# ---------- Endpoints ----------
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest):
     client = get_client()
@@ -114,6 +80,13 @@ def ask(request: AskRequest):
         raise HTTPException(status_code=502, detail=f"OpenAI error: {e}")
     return AskResponse(answer=response.output_text)
 
+class QuestionRequest(BaseModel):
+    topic: str = Field(min_length=1)
+    difficulty: Literal["easy", "medium", "hard"] | None = None
+
+
+class QuestionResponse(BaseModel):
+    question: str
 
 @app.post("/question", response_model=QuestionResponse)
 def question(request: QuestionRequest):
@@ -133,6 +106,23 @@ def question(request: QuestionRequest):
         raise HTTPException(status_code=502, detail=f"OpenAI error: {e}")
     return QuestionResponse(question=response.output_text)
 
+class EvaluateRequest(BaseModel):
+    question: str = Field(min_length=1)
+    answer: str = Field(min_length=1)
+
+
+class Eval(BaseModel):
+    """The structure the model must return (used with responses.parse)."""
+    is_programming: bool
+    score: int
+    feedback: str
+    correct_answer: str
+
+
+class EvaluateResponse(BaseModel):
+    score: int = Field(ge=0, le=100)
+    feedback: str
+    correct_answer: str | None = None
 
 @app.post("/evaluate", response_model=EvaluateResponse)
 def evaluate(request: EvaluateRequest):
@@ -163,6 +153,5 @@ def evaluate(request: EvaluateRequest):
     return EvaluateResponse(
         score=score,
         feedback=result.feedback,
-        # the assignment: below 80 -> also return the correct answer
         correct_answer=result.correct_answer if score < 80 else None,
     )
